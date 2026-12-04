@@ -243,6 +243,20 @@ def patch_sysvipc_proc_stripped(kdir: Path) -> PatchResult:
     return PatchResult("ipc/msg.c & sem.c (SYSVIPC void return fix)", "ALREADY_PRESENT")
 
 
+def patch_nt36xxx_fortify(kdir: Path) -> PatchResult:
+    """Fix Novatek nt36xxx_mp_ctrlram.c snprintf buffer size bug on MIUI 4.9."""
+    target = kdir / "drivers/input/touchscreen/mediatek/nt36xxx_spi/nt36xxx_mp_ctrlram.c"
+    if not target.is_file():
+        return PatchResult("nt36xxx_spi (snprintf buffer overflow fix)", "SKIPPED", "file not found")
+    src = read_text_lf(target)
+    bad = 'snprintf(mpcriteria, PAGE_SIZE, "novatek-mp-criteria-%04X", ts->nvt_pid);'
+    good = 'snprintf(mpcriteria, sizeof(mpcriteria), "novatek-mp-criteria-%04X", ts->nvt_pid);'
+    if bad in src:
+        write_text_lf(target, src.replace(bad, good))
+        return PatchResult("nt36xxx_spi (snprintf buffer overflow fix)", "APPLIED")
+    return PatchResult("nt36xxx_spi (snprintf buffer overflow fix)", "ALREADY_PRESENT")
+
+
 def wire_rtl8812au(kdir: Path) -> PatchResult:
     rtl_dir = kdir / "drivers/net/wireless/realtek"
     drv_dir = rtl_dir / "rtl8812au"
@@ -306,6 +320,7 @@ def main() -> int:
         patch_btusb_ub500(kdir),
         patch_dtc_yylloc(kdir),
         patch_sysvipc_proc_stripped(kdir),
+        patch_nt36xxx_fortify(kdir),
     ]
     if args.wire_rtl8812au:
         results.append(wire_rtl8812au(kdir))

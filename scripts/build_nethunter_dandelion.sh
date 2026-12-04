@@ -126,7 +126,7 @@ elif [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
     "ARCH=arm64"
     "SUBARCH=arm64"
     "O=${OUT_DIR}"
-    "CC=clang"
+    "CC=clang -Wno-error"
     "HOSTCC=gcc"
     "HOSTCXX=g++"
     "CLANG_TRIPLE=aarch64-linux-gnu-"
