@@ -122,11 +122,14 @@ elif [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
   export PATH="${TC_DIR}/clang-10/bin:${TC_DIR}/gcc-arm64/bin:${TC_DIR}/gcc-arm32/bin:${PATH}"
   export LD_LIBRARY_PATH="${TC_DIR}/clang-10/lib64:${LD_LIBRARY_PATH:-}"
 
+  # Strip hardcoded subdirectory -Werror in legacy MediaTek 4.9 vendor drivers
+  find "${KSRC_DIR}/drivers" -name "Makefile*" -type f -exec sed -i 's/-Werror\b/-Wno-error/g' {} +
+
   MAKE_FLAGS=(
     "ARCH=arm64"
     "SUBARCH=arm64"
     "O=${OUT_DIR}"
-    "CC=clang -Wno-error"
+    "CC=clang"
     "HOSTCC=gcc"
     "HOSTCXX=g++"
     "CLANG_TRIPLE=aarch64-linux-gnu-"
@@ -184,6 +187,11 @@ make -C "${KSRC_DIR}" "${MAKE_FLAGS[@]}" "${BASE_DEFCONFIG}"
 
 FRAGMENT_TMP="${WORK_DIR}/nethunter_merged.fragment"
 cp "${ROOT_DIR}/configs/nethunter_dandelion.fragment" "${FRAGMENT_TMP}"
+if [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
+  # Xiaomi's 4.9 u_ether.h omits no_skb_reserve for f_ncm; RNDIS & ECM work cleanly
+  sed -i '/^CONFIG_USB_CONFIGFS_NCM=y$/d' "${FRAGMENT_TMP}"
+  echo "# CONFIG_USB_CONFIGFS_NCM is not set" >> "${FRAGMENT_TMP}"
+fi
 echo "CONFIG_LOCALVERSION=\"${LOCALVER}\"" >> "${FRAGMENT_TMP}"
 echo "# CONFIG_LOCALVERSION_AUTO is not set" >> "${FRAGMENT_TMP}"
 
