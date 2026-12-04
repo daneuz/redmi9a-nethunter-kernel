@@ -112,8 +112,14 @@ elif [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
     curl -fSL "https://kali.download/nethunter-images/toolchains/google_aarch64-4.9.tar.xz" \
       | tar -xJ -C "${TC_DIR}/gcc-arm64" --strip-components=1
   fi
+  if [ ! -d "${TC_DIR}/gcc-arm32" ]; then
+    echo "[1d/6] Downloading Kali NetHunter prebuilt arm-linux-androideabi-4.9 (compat vDSO)..."
+    mkdir -p "${TC_DIR}/gcc-arm32"
+    curl -fSL "https://kali.download/nethunter-images/toolchains/google_armhf-4.9.tar.xz" \
+      | tar -xJ -C "${TC_DIR}/gcc-arm32" --strip-components=1
+  fi
 
-  export PATH="${TC_DIR}/clang-10/bin:${TC_DIR}/gcc-arm64/bin:${PATH}"
+  export PATH="${TC_DIR}/clang-10/bin:${TC_DIR}/gcc-arm64/bin:${TC_DIR}/gcc-arm32/bin:${PATH}"
   export LD_LIBRARY_PATH="${TC_DIR}/clang-10/lib64:${LD_LIBRARY_PATH:-}"
 
   MAKE_FLAGS=(
@@ -125,6 +131,7 @@ elif [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
     "HOSTCXX=g++"
     "CLANG_TRIPLE=aarch64-linux-gnu-"
     "CROSS_COMPILE=aarch64-linux-android-"
+    "CROSS_COMPILE_ARM32=arm-linux-androideabi-"
     "HOSTCFLAGS=-fcommon"
   )
 else

@@ -216,6 +216,33 @@ def patch_dtc_yylloc(kdir: Path) -> PatchResult:
     return PatchResult("scripts/dtc (GCC 10+ -fno-common yylloc fix)", "ALREADY_PRESENT")
 
 
+def patch_sysvipc_proc_stripped(kdir: Path) -> PatchResult:
+    """Fix broken CONFIG_PROC_STRIPPED void return bugs in ipc/msg.c & ipc/sem.c on 4.19."""
+    touched = []
+
+    msg_c = kdir / "ipc/msg.c"
+    if msg_c.is_file():
+        src = read_text_lf(msg_c)
+        bad = "void __init msg_init(void)\n{\n\tmsg_init_ns(&init_ipc_ns);\n\n\tif (IS_ENABLED(CONFIG_PROC_STRIPPED))\n\t\treturn err;"
+        good = "void __init msg_init(void)\n{\n\tmsg_init_ns(&init_ipc_ns);\n\n\tif (IS_ENABLED(CONFIG_PROC_STRIPPED))\n\t\treturn;"
+        if bad in src:
+            write_text_lf(msg_c, src.replace(bad, good, 1))
+            touched.append("ipc/msg.c")
+
+    sem_c = kdir / "ipc/sem.c"
+    if sem_c.is_file():
+        src = read_text_lf(sem_c)
+        bad = "void __init sem_init(void)\n{\n\tsem_init_ns(&init_ipc_ns);\n\tif (IS_ENABLED(CONFIG_PROC_STRIPPED))\n\t\treturn 0;"
+        good = "void __init sem_init(void)\n{\n\tsem_init_ns(&init_ipc_ns);\n\tif (IS_ENABLED(CONFIG_PROC_STRIPPED))\n\t\treturn;"
+        if bad in src:
+            write_text_lf(sem_c, src.replace(bad, good, 1))
+            touched.append("ipc/sem.c")
+
+    if touched:
+        return PatchResult("ipc/msg.c & sem.c (SYSVIPC void return fix)", "APPLIED", ", ".join(touched))
+    return PatchResult("ipc/msg.c & sem.c (SYSVIPC void return fix)", "ALREADY_PRESENT")
+
+
 def wire_rtl8812au(kdir: Path) -> PatchResult:
     rtl_dir = kdir / "drivers/net/wireless/realtek"
     drv_dir = rtl_dir / "rtl8812au"
@@ -278,6 +305,7 @@ def main() -> int:
         patch_rtl8187(kdir),
         patch_btusb_ub500(kdir),
         patch_dtc_yylloc(kdir),
+        patch_sysvipc_proc_stripped(kdir),
     ]
     if args.wire_rtl8812au:
         results.append(wire_rtl8812au(kdir))
