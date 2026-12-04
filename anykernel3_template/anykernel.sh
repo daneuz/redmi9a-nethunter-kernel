@@ -42,7 +42,7 @@ PATCH_VBMETA_FLAG=auto;
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
 . tools/ak3-core.sh;
 
-# boot install
-dump_boot;
-write_boot;
+# boot install (split_boot + flash_boot preserves Magisk ramdisk & existing DTB)
+split_boot;
+flash_boot;
 ## end boot install

@@ -57,14 +57,14 @@ mkdir -p "${TC_DIR}"
 # 1. Fetch Kernel Source & Toolchain by Profile
 # ------------------------------------------------------------------------------
 if [[ "${ROM_TARGET}" == "aosp-4.19" ]]; then
-  KERNEL_REPO="https://github.com/plmzaq2112/dandelion-4.19-purity.git"
-  KERNEL_BRANCH="4.19.325-purity"
-  BASE_DEFCONFIG="blossom_purity_defconfig"
+  KERNEL_REPO="https://github.com/plmzaq2112/blossom-4.19-universal.git"
+  KERNEL_BRANCH="4.19.325-universal"
+  BASE_DEFCONFIG="blossom_defconfig"
   TARGET_IMAGE="Image.gz"
   LOCALVER="-NetHunter-Dandelion-4.19"
 
   if [ ! -d "${KSRC_DIR}/.git" ]; then
-    echo "[1/6] Cloning Dandelion 4.19.325 source (${KERNEL_BRANCH})..."
+    echo "[1/6] Cloning Blossom Universal 4.19.325 source (${KERNEL_BRANCH})..."
     git clone --depth=1 --branch "${KERNEL_BRANCH}" "${KERNEL_REPO}" "${KSRC_DIR}"
   else
     echo "[1/6] Reusing existing kernel source at ${KSRC_DIR}"
@@ -187,7 +187,16 @@ make -C "${KSRC_DIR}" "${MAKE_FLAGS[@]}" "${BASE_DEFCONFIG}"
 
 FRAGMENT_TMP="${WORK_DIR}/nethunter_merged.fragment"
 cp "${ROOT_DIR}/configs/nethunter_dandelion.fragment" "${FRAGMENT_TMP}"
-if [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
+if [[ "${ROM_TARGET}" == "aosp-4.19" ]]; then
+  # Disable LTO_CLANG / DCE / Polly on Clang 18 to avoid symbol stripping & cmdq miscompilation
+  cat >> "${FRAGMENT_TMP}" <<'EOF'
+CONFIG_LTO_NONE=y
+# CONFIG_LTO_CLANG is not set
+# CONFIG_LD_DEAD_CODE_DATA_ELIMINATION is not set
+# CONFIG_POLLY_CLANG is not set
+# CONFIG_LLVM_POLLY is not set
+EOF
+elif [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
   # Xiaomi's 4.9 u_ether.h omits no_skb_reserve for f_ncm; RNDIS & ECM work cleanly
   sed -i '/^CONFIG_USB_CONFIGFS_NCM=y$/d' "${FRAGMENT_TMP}"
   echo "# CONFIG_USB_CONFIGFS_NCM is not set" >> "${FRAGMENT_TMP}"
@@ -229,8 +238,14 @@ python3 "${ROOT_DIR}/scripts/verify_nethunter_config.py" \
 # 5. Compile Kernel Image (& Modules if enabled)
 # ------------------------------------------------------------------------------
 echo "[5/6] Compiling ${TARGET_IMAGE} using ${JOBS} threads..."
+if [[ "${ROM_TARGET}" == "aosp-4.19" ]]; then
+  # Keep implicit-function-declaration as error on 4.19 to prevent 64-bit pointer truncation
+  KCFLAGS_EXTRA="-Wno-error -Werror=implicit-function-declaration"
+else
+  KCFLAGS_EXTRA="-Wno-error -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types"
+fi
 make -C "${KSRC_DIR}" -j"${JOBS}" "${MAKE_FLAGS[@]}" \
-  KCFLAGS="-Wno-error -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types" \
+  KCFLAGS="${KCFLAGS_EXTRA}" \
   "${TARGET_IMAGE}"
 
 BUILT_IMAGE="${OUT_DIR}/arch/arm64/boot/${TARGET_IMAGE}"
