@@ -5,6 +5,7 @@
 # ==============================================================================
 
 # --- 1. Kali Chroot Core IPC (Required by PostgreSQL / Metasploit msfdb) ---
+CONFIG_SECTION_MISMATCH_WARN_ONLY=y
 CONFIG_SYSVIPC=y
 CONFIG_POSIX_MQUEUE=y
 CONFIG_NAMESPACES=y
