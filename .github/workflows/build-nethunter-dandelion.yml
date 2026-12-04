@@ -1,4 +1,4 @@
-name: Build Kali NetHunter Kernel — Redmi 9A (dandelion)
+name: Build Kali NetHunter Kernel - Redmi 9A (dandelion)
 
 on:
   workflow_dispatch:
@@ -37,16 +37,10 @@ jobs:
     name: Build NetHunter (${{ matrix.target }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    if: >-
-      github.event_name != 'workflow_dispatch' ||
-      inputs.rom_target == 'both' ||
-      inputs.rom_target == matrix.target
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - aosp-4.19
-          - miui-4.9
+        target: ${{ (github.event.inputs.rom_target == 'aosp-4.19' && fromJson('["aosp-4.19"]')) || (github.event.inputs.rom_target == 'miui-4.9' && fromJson('["miui-4.9"]')) || fromJson('["aosp-4.19", "miui-4.9"]') }}
 
     steps:
       - name: Checkout Builder Repository
@@ -76,8 +70,8 @@ jobs:
       - name: Compile Kali NetHunter Kernel & Package AnyKernel3 ZIP
         env:
           ROM_TARGET: ${{ matrix.target }}
-          ENABLE_KSU: ${{ inputs.enable_ksu || 'false' }}
-          ENABLE_RTL8812AU: ${{ inputs.enable_rtl8812au || 'false' }}
+          ENABLE_KSU: ${{ github.event.inputs.enable_ksu || 'false' }}
+          ENABLE_RTL8812AU: ${{ github.event.inputs.enable_rtl8812au || 'false' }}
           WORK_DIR: ${{ runner.temp }}/nh-dandelion-work
           DIST_DIR: ${{ github.workspace }}/dist
         run: |
