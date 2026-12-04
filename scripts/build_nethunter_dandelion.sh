@@ -240,12 +240,6 @@ if [ ! -f "${BUILT_IMAGE}" ]; then
 fi
 ls -lh "${BUILT_IMAGE}"
 
-if grep -q "^CONFIG_MODULES=y" "${OUT_DIR}/.config"; then
-  echo "[5b/6] Building loadable kernel modules (.ko)..."
-  make -C "${KSRC_DIR}" -j"${JOBS}" "${MAKE_FLAGS[@]}" \
-    KCFLAGS="-Wno-error" modules || true
-fi
-
 # ------------------------------------------------------------------------------
 # 6. Package Flashable AnyKernel3 Archive + Artifacts
 # ------------------------------------------------------------------------------
@@ -259,10 +253,6 @@ sed -i 's/\r$//' "${AK3_DIR}/anykernel.sh"
 sed -i "s|kernel.string=.*|kernel.string=Kali NetHunter (${ROM_TARGET}) for Xiaomi Redmi 9A (dandelion)|" "${AK3_DIR}/anykernel.sh"
 
 cp "${BUILT_IMAGE}" "${AK3_DIR}/${TARGET_IMAGE}"
-
-# Copy any built external modules into AnyKernel3 module tree
-mkdir -p "${AK3_DIR}/modules/system/lib/modules"
-find "${OUT_DIR}" -name "*.ko" -type f -exec cp -f {} "${AK3_DIR}/modules/system/lib/modules/" \; || true
 
 ZIP_NAME="Kali-NetHunter-Redmi9A-dandelion-${ROM_TARGET}-${DATE_TAG}.zip"
 (

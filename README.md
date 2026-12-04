@@ -2,6 +2,10 @@
 
 Готовый автоматизированный проект сборки кастомного ядра **Kali NetHunter** и упаковки в прошиваемый архив **AnyKernel3 (`.zip`)** специально под **Xiaomi Redmi 9A / 9AT / 9i** (кодовое имя **`dandelion`** / семейство `blossom`, процессор **MediaTek Helio G25 / MT6765**).
 
+> **Готовые скомпилированные прошиваемые архивы `.zip` уже лежат в папке [`./dist/`](./dist/)!**
+> - `Kali-NetHunter-Redmi9A-dandelion-aosp-4.19-*.zip` — для кастомных 64-битных прошивок Android 11–16 (LineageOS, crDroid, EvolutionX и др.).
+> - `Kali-NetHunter-Redmi9A-dandelion-miui-4.9-*.zip` — для заводской стоковой MIUI 12 (Android 10).
+
 ---
 
 ## Что уже пропатчено и включено в ядро
