@@ -1,0 +1,107 @@
+name: Build Kali NetHunter Kernel — Redmi 9A (dandelion)
+
+on:
+  workflow_dispatch:
+    inputs:
+      rom_target:
+        description: "Target ROM family: both, aosp-4.19 (Android 11-16 Custom ROMs), or miui-4.9 (Stock MIUI 12 Android 10)"
+        required: true
+        type: choice
+        default: both
+        options:
+          - both
+          - aosp-4.19
+          - miui-4.9
+      enable_ksu:
+        description: "Integrate KernelSU root (backslashxx backport)"
+        required: false
+        type: boolean
+        default: false
+      enable_rtl8812au:
+        description: "Integrate out-of-tree Realtek RTL8812AU/8821AU 5GHz injection driver"
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-nethunter-kernel:
+    name: Build NetHunter (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      inputs.rom_target == 'both' ||
+      inputs.rom_target == matrix.target
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - aosp-4.19
+          - miui-4.9
+
+    steps:
+      - name: Checkout Builder Repository
+        uses: actions/checkout@v4
+
+      - name: Install Build Dependencies & Legacy Toolchain Shims
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates cpio curl \
+            device-tree-compiler flex git kmod libelf-dev libncurses-dev \
+            libtinfo6 libncurses6 libssl-dev lld llvm clang \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            python3 python-is-python3 rsync xz-utils zip zlib1g-dev
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ] && [ -e /usr/lib/x86_64-linux-gnu/libtinfo.so.6 ]; then
+            sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+          fi
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libncurses.so.5 ] && [ -e /usr/lib/x86_64-linux-gnu/libncurses.so.6 ]; then
+            sudo ln -s /usr/lib/x86_64-linux-gnu/libncurses.so.6 /usr/lib/x86_64-linux-gnu/libncurses.so.5
+          fi
+
+      - name: Normalize Script Line Endings & Permissions
+        run: |
+          sed -i 's/\r$//' scripts/*.sh scripts/*.py configs/*.fragment anykernel3_template/anykernel.sh
+          chmod +x scripts/build_nethunter_dandelion.sh scripts/*.py
+
+      - name: Compile Kali NetHunter Kernel & Package AnyKernel3 ZIP
+        env:
+          ROM_TARGET: ${{ matrix.target }}
+          ENABLE_KSU: ${{ inputs.enable_ksu || 'false' }}
+          ENABLE_RTL8812AU: ${{ inputs.enable_rtl8812au || 'false' }}
+          WORK_DIR: ${{ runner.temp }}/nh-dandelion-work
+          DIST_DIR: ${{ github.workspace }}/dist
+        run: |
+          ./scripts/build_nethunter_dandelion.sh
+
+      - name: Show Configuration Audit Summary in Step Summary
+        run: |
+          echo "## Kali NetHunter Build Artifacts — Redmi 9A (\`dandelion\` / \`${{ matrix.target }}\`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          cat dist/SHA256SUMS-*.txt >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          cat dist/nethunter-config-audit-*.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Flashable AnyKernel3 ZIP & Audit Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kali-NetHunter-Redmi9A-dandelion-${{ matrix.target }}
+          path: |
+            dist/*.zip
+            dist/Image*
+            dist/nethunter-config-audit-*.txt
+            dist/SHA256SUMS-*.txt
+            dist/pack_boot.py
+          if-no-files-found: error
+          retention-days: 30
