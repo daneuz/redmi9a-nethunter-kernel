@@ -94,6 +94,7 @@ jobs:
           path: |
             dist/*.zip
             dist/Image*
+            dist/kernel-config-*.txt
             dist/nethunter-config-audit-*.txt
             dist/SHA256SUMS-*.txt
             dist/pack_boot.py

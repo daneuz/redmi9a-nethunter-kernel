@@ -57,14 +57,16 @@ mkdir -p "${TC_DIR}"
 # 1. Fetch Kernel Source & Toolchain by Profile
 # ------------------------------------------------------------------------------
 if [[ "${ROM_TARGET}" == "aosp-4.19" ]]; then
-  KERNEL_REPO="https://github.com/plmzaq2112/blossom-4.19-universal.git"
-  KERNEL_BRANCH="4.19.325-universal"
+  # LineageOS 22.2 (Android 15) MediaTek MT6765/blossom kernel (4.19.275)
+  # Preserves MediaTek F2FS FBE v1 inline-crypto IV logic (fscrypt_generate_iv_spec / hie_ext4)
+  KERNEL_REPO="https://github.com/duhenduhen/android_kernel_xiaomi_mt6765.git"
+  KERNEL_BRANCH="lineage-22.2"
   BASE_DEFCONFIG="blossom_defconfig"
   TARGET_IMAGE="Image.gz"
   LOCALVER="-NetHunter-Dandelion-4.19"
 
   if [ ! -d "${KSRC_DIR}/.git" ]; then
-    echo "[1/6] Cloning Blossom Universal 4.19.325 source (${KERNEL_BRANCH})..."
+    echo "[1/6] Cloning LineageOS 22.2 Blossom 4.19.275 source (${KERNEL_BRANCH})..."
     git clone --depth=1 --branch "${KERNEL_BRANCH}" "${KERNEL_REPO}" "${KSRC_DIR}"
   else
     echo "[1/6] Reusing existing kernel source at ${KSRC_DIR}"
@@ -188,13 +190,28 @@ make -C "${KSRC_DIR}" "${MAKE_FLAGS[@]}" "${BASE_DEFCONFIG}"
 FRAGMENT_TMP="${WORK_DIR}/nethunter_merged.fragment"
 cp "${ROOT_DIR}/configs/nethunter_dandelion.fragment" "${FRAGMENT_TMP}"
 if [[ "${ROM_TARGET}" == "aosp-4.19" ]]; then
-  # Disable LTO_CLANG / DCE / Polly on Clang 18 to avoid symbol stripping & cmdq miscompilation
+  # Disable LTO_CLANG / DCE / Polly on Clang 18 to avoid symbol stripping & cmdq miscompilation,
+  # and guarantee MediaTek FBE v1 F2FS inline-crypto + Beanpod TEE + F2FS stock version reporting.
   cat >> "${FRAGMENT_TMP}" <<'EOF'
 CONFIG_LTO_NONE=y
 # CONFIG_LTO_CLANG is not set
 # CONFIG_LD_DEAD_CODE_DATA_ELIMINATION is not set
 # CONFIG_POLLY_CLANG is not set
 # CONFIG_LLVM_POLLY is not set
+CONFIG_FS_ENCRYPTION=y
+CONFIG_FS_ENCRYPTION_ALGS=y
+CONFIG_FS_ENCRYPTION_INLINE_CRYPT=y
+CONFIG_F2FS_FS_ENCRYPTION=y
+CONFIG_EXT4_FS_ENCRYPTION=y
+CONFIG_BLK_INLINE_ENCRYPTION=y
+CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK=y
+CONFIG_MMC_CRYPTO=y
+CONFIG_MMC_CRYPTO_LEGACY=y
+CONFIG_DM_DEFAULT_KEY=y
+CONFIG_MICROTRUST_TEE_SUPPORT=y
+CONFIG_F2FS_REPORT_FAKE_KERNEL_VERSION=y
+CONFIG_F2FS_FAKE_KERNEL_RELEASE="4.19.127-perf-g7288046673d5"
+CONFIG_F2FS_FAKE_KERNEL_VERSION="#1 SMP PREEMPT Fri Jul 8 19:22:39 CST 2022"
 EOF
 elif [[ "${ROM_TARGET}" == "miui-4.9" ]]; then
   # Xiaomi's 4.9 u_ether.h omits no_skb_reserve for f_ncm; RNDIS & ECM work cleanly

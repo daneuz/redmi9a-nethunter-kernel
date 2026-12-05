@@ -22,6 +22,19 @@ CRITICAL_SYMBOLS: list[tuple[str, str]] = [
     ("CONFIG_NETFILTER", "Netfilter firewall/NAT packet mangling"),
 ]
 
+CRITICAL_AOSP419_STORAGE_SYMBOLS: list[tuple[str, str]] = [
+    ("CONFIG_IKCONFIG_PROC", "Expose real /proc/config.gz"),
+    ("CONFIG_F2FS_FS_ENCRYPTION", "F2FS file-based encryption for /data"),
+    ("CONFIG_FS_ENCRYPTION_INLINE_CRYPT", "Inline encryption for Android FBE"),
+    ("CONFIG_BLK_INLINE_ENCRYPTION", "Block-layer inline crypto"),
+    ("CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK", "Crypto API fallback for inline crypto"),
+    ("CONFIG_MMC_CRYPTO", "MediaTek eMMC inline crypto"),
+    ("CONFIG_MMC_CRYPTO_LEGACY", "MediaTek legacy 512B/FBE v1 eMMC crypto"),
+    ("CONFIG_MICROTRUST_TEE_SUPPORT", "Beanpod Microtrust TEE for keymaster 4.0"),
+    ("CONFIG_ANDROID_BINDERFS", "Android 15 BinderFS"),
+    ("CONFIG_BPF_SYSCALL", "Android 15 eBPF / netd"),
+]
+
 RECOMMENDED_DRIVERS: list[tuple[str, str]] = [
     ("CONFIG_CFG80211_WEXT", "Wireless Extensions (iwconfig / older aircrack tools)"),
     ("CONFIG_ATH9K_HTC", "Atheros AR9271 USB Wi-Fi (TL-WN722N v1 / Alfa NHA)"),
@@ -73,14 +86,18 @@ def main() -> int:
     lines.append("")
 
     missing_critical = 0
-    lines.append("[1] Mandatory Core NetHunter Subsystems:")
-    for sym, desc in CRITICAL_SYMBOLS:
+    critical_list = list(CRITICAL_SYMBOLS)
+    if "4.19" in cfg.get("CONFIG_LOCALVERSION", ""):
+        critical_list.extend(CRITICAL_AOSP419_STORAGE_SYMBOLS)
+
+    lines.append("[1] Mandatory Core NetHunter & Platform Subsystems:")
+    for sym, desc in critical_list:
         val = cfg.get(sym)
         ok = val in ("y", "m")
         tag = f"OK ({val})" if ok else "MISSING"
         if not ok:
             missing_critical += 1
-        lines.append(f"  [{tag:<8}] {sym:<30} — {desc}")
+        lines.append(f"  [{tag:<8}] {sym:<36} — {desc}")
 
     lines.append("")
     lines.append("[2] External Pentest Hardware Drivers (Wi-Fi / BT / SDR / LAN):")
@@ -91,11 +108,11 @@ def main() -> int:
         if ok:
             present_recommended += 1
         tag = f"OK ({val})" if ok else "OFF"
-        lines.append(f"  [{tag:<8}] {sym:<30} — {desc}")
+        lines.append(f"  [{tag:<8}] {sym:<36} — {desc}")
 
     lines.append("")
     lines.append(
-        f"Summary: {len(CRITICAL_SYMBOLS) - missing_critical}/{len(CRITICAL_SYMBOLS)} critical enabled, "
+        f"Summary: {len(critical_list) - missing_critical}/{len(critical_list)} critical enabled, "
         f"{present_recommended}/{len(RECOMMENDED_DRIVERS)} hardware drivers enabled."
     )
 

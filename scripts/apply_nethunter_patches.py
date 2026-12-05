@@ -273,6 +273,37 @@ def patch_device_links_null_bus(kdir: Path) -> PatchResult:
     return PatchResult("drivers/base/core.c (sync_state NULL dev->bus fix)", "SKIPPED", "sync_state absent")
 
 
+def patch_ikconfig_real_config(kdir: Path) -> PatchResult:
+    """Restore real $(KCONFIG_CONFIG) for /proc/config.gz when tree spoofs stock_defconfig."""
+    target = kdir / "kernel/Makefile"
+    if not target.is_file():
+        return PatchResult("kernel/Makefile (real /proc/config.gz)", "SKIPPED", "file not found")
+    src = read_text_lf(target)
+    bad = "$(obj)/config_data.gz: arch/arm64/configs/stock_defconfig FORCE"
+    good = "$(obj)/config_data.gz: $(KCONFIG_CONFIG) FORCE"
+    if bad in src:
+        write_text_lf(target, src.replace(bad, good, 1))
+        return PatchResult("kernel/Makefile (real /proc/config.gz)", "APPLIED")
+    return PatchResult("kernel/Makefile (real /proc/config.gz)", "ALREADY_PRESENT")
+
+
+def verify_mtk_f2fs_inline_crypt(kdir: Path) -> PatchResult:
+    """Guardrail: 4.19 blossom trees MUST keep MediaTek FBE v1 F2FS inline-crypto IV logic."""
+    ic = kdir / "fs/crypto/inline_crypt.c"
+    mmc_c = kdir / "drivers/mmc/core/crypto.c"
+    if not ic.is_file():
+        return PatchResult("fs/crypto (MTK FBE v1 inline_crypt guard)", "SKIPPED", "pre-inlinecrypt tree (4.9)")
+    ic_src = read_text_lf(ic)
+    mmc_src = read_text_lf(mmc_c) if mmc_c.is_file() else ""
+    if "fscrypt_generate_iv_spec" in ic_src and "hie_ext4" in mmc_src:
+        return PatchResult("fs/crypto (MTK FBE v1 inline_crypt guard)", "ALREADY_PRESENT", "MTK IV spec verified")
+    return PatchResult(
+        "fs/crypto (MTK FBE v1 inline_crypt guard)",
+        "FAILED",
+        "missing fscrypt_generate_iv_spec / hie_ext4 (would break F2FS /data decryption!)",
+    )
+
+
 def wire_rtl8812au(kdir: Path) -> PatchResult:
     rtl_dir = kdir / "drivers/net/wireless/realtek"
     drv_dir = rtl_dir / "rtl8812au"
@@ -338,6 +369,8 @@ def main() -> int:
         patch_sysvipc_proc_stripped(kdir),
         patch_nt36xxx_fortify(kdir),
         patch_device_links_null_bus(kdir),
+        patch_ikconfig_real_config(kdir),
+        verify_mtk_f2fs_inline_crypt(kdir),
     ]
     if args.wire_rtl8812au:
         results.append(wire_rtl8812au(kdir))
