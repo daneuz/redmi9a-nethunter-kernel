@@ -257,6 +257,22 @@ def patch_nt36xxx_fortify(kdir: Path) -> PatchResult:
     return PatchResult("nt36xxx_spi (snprintf buffer overflow fix)", "ALREADY_PRESENT")
 
 
+def patch_device_links_null_bus(kdir: Path) -> PatchResult:
+    """Fix NULL dev->bus dereference at offset 0x48 in device_links_flush_sync_list (4.19)."""
+    target = kdir / "drivers/base/core.c"
+    if not target.is_file():
+        return PatchResult("drivers/base/core.c (sync_state NULL dev->bus fix)", "SKIPPED", "file not found")
+    src = read_text_lf(target)
+    if "if (dev->bus && dev->bus->sync_state)" in src:
+        return PatchResult("drivers/base/core.c (sync_state NULL dev->bus fix)", "ALREADY_PRESENT")
+    bad = "\t\tif (dev->bus->sync_state)\n\t\t\tdev->bus->sync_state(dev);"
+    good = "\t\tif (dev->bus && dev->bus->sync_state)\n\t\t\tdev->bus->sync_state(dev);"
+    if bad in src:
+        write_text_lf(target, src.replace(bad, good, 1))
+        return PatchResult("drivers/base/core.c (sync_state NULL dev->bus fix)", "APPLIED")
+    return PatchResult("drivers/base/core.c (sync_state NULL dev->bus fix)", "SKIPPED", "sync_state absent")
+
+
 def wire_rtl8812au(kdir: Path) -> PatchResult:
     rtl_dir = kdir / "drivers/net/wireless/realtek"
     drv_dir = rtl_dir / "rtl8812au"
@@ -321,6 +337,7 @@ def main() -> int:
         patch_dtc_yylloc(kdir),
         patch_sysvipc_proc_stripped(kdir),
         patch_nt36xxx_fortify(kdir),
+        patch_device_links_null_bus(kdir),
     ]
     if args.wire_rtl8812au:
         results.append(wire_rtl8812au(kdir))
